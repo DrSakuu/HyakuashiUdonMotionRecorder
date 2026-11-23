@@ -11,8 +11,8 @@ namespace DrSakuu.Humr.Editor
 
         public void Setup(string humrPath)
         {
-            _controllerPath = $"{humrPath}/TmpAniCon.controller";
             PathUtils.CreateDirectoryIfNotExist($"{humrPath}");
+            _controllerPath = AssetDatabase.GenerateUniqueAssetPath($"{humrPath}/TmpAniCon.controller");
             Controller = AnimatorController.CreateAnimatorControllerAtPath(_controllerPath);
         }
 
@@ -24,7 +24,7 @@ namespace DrSakuu.Humr.Editor
 
         public void DeleteControllerAsset()
         {
-            AssetDatabase.DeleteAsset(_controllerPath);
+            if (Controller != null) AssetDatabase.DeleteAsset(_controllerPath);
         }
     }
 }

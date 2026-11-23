@@ -2,21 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
-using UnityEditor.Formats.Fbx.Exporter;
+using static DrSakuu.Humr.Editor.ExportAssetPaths;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace DrSakuu.Humr.Editor
 {
-    public enum ReplaceExistingAction
-    {
-        Ask = 0,
-        Replace = 1,
-        Rename = 2
-    }
-
     [CustomEditor(typeof(HumrRecordingLoader))]
     public class HumrRecordingLoaderEditor : UnityEditor.Editor
     {
@@ -28,15 +19,10 @@ namespace DrSakuu.Humr.Editor
         }
 
         private const string VrcLogPathSuffix = @"\AppData\LocalLow\VRChat\VRChat";
-        private const string HumrPath = @"Assets\HUMR";
         private const string NoLogsOption = "No logs found";
-        private const string DefaultAnimationClipName = "HUMRAnimation";
         private const string LogPathKey = "DrSakuu.Humr.LogPath";
         private const string ShowAdvancedKey = "DrSakuu.Humr.ShowAdvanced";
-        private const string BlenderHipFixKey = "DrSakuu.Humr.BlenderHipFix";
-        private const string StripNonDeformingBonesKey = "DrSakuu.Humr.StripNonDeformingBones";
         private const string ShowFrameInfoKey = "DrSakuu.Humr.ShowFrameInfo";
-        private const string ReplaceExistingKey = "DrSakuu.Humr.ReplaceExisting";
         private const string AnimFpsKey = "DrSakuu.Humr.AnimFps";
         private const string AnimRigTypeKey = "DrSakuu.Humr.AnimRigType";
 
@@ -80,28 +66,10 @@ namespace DrSakuu.Humr.Editor
             set => EditorPrefs.SetBool(ShowAdvancedKey, value);
         }
 
-        private static bool BlenderHipFix
-        {
-            get => EditorPrefs.GetBool(BlenderHipFixKey, true);
-            set => EditorPrefs.SetBool(BlenderHipFixKey, value);
-        }
-
         private static bool ShowFrameInfo
         {
             get => EditorPrefs.GetBool(ShowFrameInfoKey, false);
             set => EditorPrefs.SetBool(ShowFrameInfoKey, value);
-        }
-
-        private static bool StripNonDeformingBones
-        {
-            get => EditorPrefs.GetBool(StripNonDeformingBonesKey, true);
-            set => EditorPrefs.SetBool(StripNonDeformingBonesKey, value);
-        }
-
-        private static ReplaceExistingAction ReplaceExisting
-        {
-            get => (ReplaceExistingAction)EditorPrefs.GetInt(ReplaceExistingKey, 0);
-            set => EditorPrefs.SetInt(ReplaceExistingKey, (int)value);
         }
 
         private static float AnimFps
@@ -416,13 +384,7 @@ namespace DrSakuu.Humr.Editor
 
             EditorGUILayout.EndHorizontal();
 
-            BlenderHipFix = EditorGUILayout.Toggle(new GUIContent("Blender hip fix",
-                    "If a skinned mesh renderer's Root Bone is not set to Armature, the .fbx file will import into Blender with incorrect bone structure."),
-                BlenderHipFix);
-
-            StripNonDeformingBones = EditorGUILayout.Toggle(new GUIContent("Strip non-deforming bones",
-                    "Remove unused branches from FBX exports. Keep meshes, skin bones, humanoid bones, animated objects and their ancestors."),
-                StripNonDeformingBones);
+            HumrFbxExporterEditor.DrawFbxSettings();
 
             ShowFrameInfo = EditorGUILayout.Toggle(new GUIContent("Show frame info",
                     "Show number of frames and other information"),
@@ -632,7 +594,7 @@ namespace DrSakuu.Humr.Editor
         private AnimationClip CreateAnimationClip(RecordingTake take)
         {
             if (AnimType == AnimRigType.Generic)
-                return CreateFbxClip(take);
+                return CreateGenericClip(take, _loader.Animator, AnimFps);
 
             return take.targetType switch
             {
@@ -643,14 +605,6 @@ namespace DrSakuu.Humr.Editor
             };
         }
 
-        private static string GetAssetPath(string subFolder, string targetName, string fileName, string extension)
-        {
-            var folderPath = Path.Join(HumrPath, subFolder, PathUtils.SanitizeFileName(targetName));
-            PathUtils.CreateDirectoryIfNotExist(folderPath);
-
-            return Path.Join(folderPath, $"{PathUtils.SanitizeFileName(fileName)}.{extension}");
-        }
-
         private void DrawExportButton(bool enabled)
         {
             using var disabledScope = new EditorGUI.DisabledScope(!enabled);
@@ -659,330 +613,52 @@ namespace DrSakuu.Humr.Editor
                 ExportFbx();
         }
 
-        private void ExportFbx()
-        {
-            if (!ValidateHumanAnimator())
-            {
-                HumrLogger.Error("The Avatar in the Animator needs to be Humanoid.");
-                return;
-            }
-
-            if (_currentFile == null || _currentTakes.Length == 0)
-            {
-                HumrLogger.Error("No takes found.");
-                return;
-            }
-
-            var originalLoader = _loader;
-            var tempLoaderObject = CreateTempExportObject();
-
-            try
-            {
-                PrepareFbxController(_currentTakes, _currentFile.path, originalLoader.gameObject.name);
-            }
-            finally
-            {
-                _loader = originalLoader;
-                DestroyImmediate(tempLoaderObject);
-            }
-        }
-
-        private void PrepareFbxController(RecordingTake[] takes, string filePath, string sourceName)
-        {
-            PathUtils.CreateDirectoryIfNotExist(HumrPath);
-
-            var tempController = new TempControllerBuilder();
-            tempController.Setup(HumrPath);
-
-            try
-            {
-                var targetType = takes[0].targetType;
-                foreach (var take in takes)
-                    if (take.includeInFbx)
-                        AddTakeToController(take, filePath, sourceName, tempController);
-
-                var logTimestamp = PathUtils.GetDateTimeFromFileName(filePath);
-                ExportControllerToFbx(targetType, takes[0].targetName, sourceName, logTimestamp, tempController);
-            }
-            finally
-            {
-                tempController.DeleteControllerAsset();
-            }
-        }
-
-        private void AddTakeToController(RecordingTake take, string filePath, string sourceName, TempControllerBuilder controllerBuilder)
-        {
-            var takeClip = CreateFbxClip(take);
-            if (takeClip == null) return;
-
-            var animationName = PathUtils.BuildAnimationName(take, filePath, sourceName);
-            takeClip.name = animationName;
-            controllerBuilder.AddClipToController(takeClip);
-        }
-
-        private AnimationClip CreateFbxClip(RecordingTake take)
+        private static AnimationClip CreateGenericClip(RecordingTake take, Animator animator, float fps)
         {
             return take.targetType switch
             {
-                TargetType.BoneRotations => AnimationClipFactory.PopulateBoneRotationsClip(take, _loader.Animator,
-                    AnimFps),
-                TargetType.Legacy => AnimationClipFactory.PopulateBoneRotationsClip(take, _loader.Animator, AnimFps),
-                TargetType.Object => AnimationClipFactory.PopulateObjectClip(take, AnimFps),
+                TargetType.BoneRotations or TargetType.Legacy => AnimationClipFactory.PopulateBoneRotationsClip(take, animator, fps),
+                TargetType.Object => AnimationClipFactory.PopulateObjectClip(take, fps),
                 _ => throw new NotImplementedException($"Unsupported target type: {take.targetType}")
             };
         }
 
-        private void ExportControllerToFbx(
-            TargetType targetType,
-            string targetName,
-            string sourceName,
-            string logTimestamp,
-            TempControllerBuilder tempController)
+        private void ExportFbx()
         {
-            var animator = _loader.Animator;
-            if (StripNonDeformingBones)
-                StripUnusedExportObjects(_loader.transform, animator, tempController.Controller.animationClips);
-            var originalRootBones = ApplyBlenderHipFix(animator);
-            var previousAnimatorController = animator.runtimeAnimatorController;
-            var exportMaterials = new Dictionary<Material, Material>();
+            if (_currentFile == null || _currentTakes.Length == 0 || !ValidateHumanAnimator()) return;
 
+            var sourceName = _loader.gameObject.name;
+            var filePath = _currentFile.path;
+            var target = _currentFile.Targets[_loader.targetIndex];
+            var fileName = $"{sourceName}_{PathUtils.GetDateTimeFromFileName(filePath)}";
+            var exportPath = GetAssetPath("FBXs", target.name, fileName, "fbx");
+            var exporter = _loader.GetComponent<HumrFbxExporter>();
+            var temporary = exporter == null;
             try
             {
-                animator.runtimeAnimatorController = tempController.Controller;
-                PrepareExportMaterials(_loader.gameObject, exportMaterials);
-
-                var fileName = $"{sourceName}_{logTimestamp}";
-                var exportPath = GetAssetPath("FBXs", targetName, fileName, "fbx");
-                exportPath = ResolveExistingAssetPath(exportPath, ReplaceExisting);
-
-                ExportFbx(exportPath, _loader.gameObject);
-
-                SelectExportedAsset(exportPath);
-
-                var importer = AssetImporter.GetAtPath(exportPath) as ModelImporter;
-                if (importer == null) return;
-
-                importer.isReadable = true;
-                importer.importBlendShapeNormals = ModelImporterNormals.None;
-
-                foreach (var identifier in importer.GetExternalObjectMap().Keys)
-                    if (identifier.type == typeof(Material))
-                        importer.RemoveRemap(identifier);
-                foreach (var pair in exportMaterials)
-                    if (EditorUtility.IsPersistent(pair.Key))
-                        importer.AddRemap(
-                            new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Value.name), pair.Key);
-
-                if (IsHumanoidBoneTarget(targetType))
-                    SetHumanImportSettings(importer, animator.avatar);
-                else
+                if (temporary)
                 {
-                    importer.animationType = ModelImporterAnimationType.Generic;
-                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                    importer.sourceAvatar = null;
+                    exporter = _loader.gameObject.AddComponent<HumrFbxExporter>();
+                    exporter.hideFlags = HideFlags.HideInInspector | HideFlags.DontSave;
                 }
-                importer.SaveAndReimport();
+                HumrFbxExporterEditor.Export(exporter, exportPath, IsHumanoidBoneTarget(target.type),
+                    (animator, controller, ownedClips) =>
+                    {
+                        foreach (var take in _currentTakes)
+                        {
+                            if (!take.includeInFbx) continue;
+                            var clip = CreateGenericClip(take, animator, AnimFps);
+                            if (clip == null) continue;
+                            ownedClips.Add(clip);
+                            clip.name = PathUtils.BuildAnimationName(take, filePath, sourceName);
+                            controller.AddClipToController(clip);
+                        }
+                    });
             }
             finally
             {
-                animator.runtimeAnimatorController = previousAnimatorController;
-                RestoreRootBones(originalRootBones);
-                foreach (var material in exportMaterials.Values)
-                    DestroyImmediate(material);
+                if (temporary && exporter != null) DestroyImmediate(exporter);
             }
-        }
-
-        private static void PrepareExportMaterials(GameObject root, Dictionary<Material, Material> exportMaterials)
-        {
-            var renderers = root.GetComponentsInChildren<Renderer>(true);
-            var originalNames = new HashSet<string>(renderers.SelectMany(renderer => renderer.sharedMaterials)
-                .Where(material => material != null).Select(material => material.name));
-            var usedNames = new HashSet<string>();
-            foreach (var renderer in renderers)
-            {
-                var materials = renderer.sharedMaterials;
-                for (var i = 0; i < materials.Length; i++)
-                {
-                    var original = materials[i];
-                    if (original == null) continue;
-                    if (!exportMaterials.TryGetValue(original, out var exportMaterial))
-                    {
-                        var exportName = original.name;
-                        if (!usedNames.Add(exportName))
-                        {
-                            var suffix = 1;
-                            do { exportName = $"{original.name}_{suffix++}"; }
-                            while (originalNames.Contains(exportName) || !usedNames.Add(exportName));
-                        }
-                        exportMaterial = new Material(original)
-                        {
-                            name = exportName,
-                            hideFlags = HideFlags.HideAndDontSave
-                        };
-                        exportMaterials.Add(original, exportMaterial);
-                    }
-                    materials[i] = exportMaterial;
-                }
-                renderer.sharedMaterials = materials;
-            }
-        }
-
-        private static void StripUnusedExportObjects(Transform root, Animator animator, AnimationClip[] clips)
-        {
-            var keep = new HashSet<Transform> { root };
-
-            void KeepWithAncestors(Transform node)
-            {
-                if (node == null || !node.IsChildOf(root)) return;
-                while (node != null && keep.Add(node))
-                    node = node.parent;
-            }
-
-            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
-                KeepWithAncestors(renderer.transform);
-            foreach (var mesh in root.GetComponentsInChildren<MeshFilter>(true))
-                KeepWithAncestors(mesh.transform);
-            foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                KeepWithAncestors(skin.rootBone);
-                foreach (var bone in skin.bones)
-                    KeepWithAncestors(bone);
-            }
-
-            KeepWithAncestors(animator.transform);
-            if (animator.isHuman)
-                for (var bone = 0; bone < (int)HumanBodyBones.LastBone; bone++)
-                    KeepWithAncestors(animator.GetBoneTransform((HumanBodyBones)bone));
-
-            foreach (var clip in clips)
-            {
-                var bindings = AnimationUtility.GetCurveBindings(clip)
-                    .Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip));
-                foreach (var binding in bindings)
-                    KeepWithAncestors(string.IsNullOrEmpty(binding.path)
-                        ? animator.transform
-                        : animator.transform.Find(binding.path));
-            }
-
-            // Delete only unused branch roots; retained descendants always retain their ancestors.
-            foreach (var node in root.GetComponentsInChildren<Transform>(true))
-                if (node != null && !keep.Contains(node) && keep.Contains(node.parent))
-                    DestroyImmediate(node.gameObject);
-        }
-
-        private static void ExportFbx(string path, Object target)
-        {
-            // FBX Exporter 4.2.1 exposes custom export options only through its internal API.
-            var exporterType = typeof(ModelExporter);
-            var optionsType = exporterType.Assembly.GetType(
-                "UnityEditor.Formats.Fbx.Exporter.ExportModelSettingsSerialize", throwOnError: true);
-            var options = Activator.CreateInstance(optionsType, nonPublic: true);
-            optionsType.GetMethod("SetUseMayaCompatibleNames").Invoke(options, new object[] { false });
-
-            var export = exporterType.GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-                .Single(method => method.Name == "ExportObjects" && method.GetParameters().Length == 4);
-            export.Invoke(null, new object[] { path, new Object[] { target }, options, null });
-        }
-
-        private static string ResolveExistingAssetPath(string assetPath, ReplaceExistingAction replaceExisting)
-        {
-            if (!File.Exists(assetPath))
-                return assetPath;
-
-            if (replaceExisting == ReplaceExistingAction.Ask)
-            {
-                var replace = EditorUtility.DisplayDialog(
-                    "Asset Already Exists",
-                    $"An asset already exists at:\n\n{assetPath}\n\nWhat would you like to do?",
-                    "Replace",
-                    "Rename");
-
-                replaceExisting = replace
-                    ? ReplaceExistingAction.Replace
-                    : ReplaceExistingAction.Rename;
-            }
-
-            switch (replaceExisting)
-            {
-                case ReplaceExistingAction.Replace:
-                    AssetDatabase.DeleteAsset(assetPath);
-                    return assetPath;
-
-                case ReplaceExistingAction.Rename:
-                    return AssetDatabase.GenerateUniqueAssetPath(assetPath);
-
-                default:
-                    return assetPath;
-            }
-        }
-
-        private static List<(SkinnedMeshRenderer renderer, Transform rootBone)> ApplyBlenderHipFix(Animator animator)
-        {
-            var originalRootBones = new List<(SkinnedMeshRenderer renderer, Transform rootBone)>();
-
-            if (!BlenderHipFix || animator == null || !animator.isHuman)
-                return originalRootBones;
-
-            var hipsTransform = animator.GetBoneTransform(HumanBodyBones.Hips);
-            if (hipsTransform == null || hipsTransform.parent == null)
-                return originalRootBones;
-
-            var armatureRoot = hipsTransform.parent;
-            var skinnedRenderers = animator.GetComponentsInChildren<SkinnedMeshRenderer>();
-
-            foreach (var renderer in skinnedRenderers)
-            {
-                if (renderer.rootBone == armatureRoot) continue;
-
-                originalRootBones.Add((renderer, renderer.rootBone));
-                renderer.rootBone = armatureRoot;
-            }
-
-            return originalRootBones;
-        }
-
-        private static void SelectExportedAsset(string exportPath)
-        {
-            EditorUtility.FocusProjectWindow();
-
-            var createdAsset = AssetDatabase.LoadAssetAtPath<Object>(exportPath);
-            if (createdAsset == null) return;
-
-            Selection.activeObject = createdAsset;
-            EditorGUIUtility.PingObject(createdAsset);
-        }
-
-        private static void SetHumanImportSettings(ModelImporter importer, Avatar sourceAvatar)
-        {
-            importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-            importer.sourceAvatar = sourceAvatar;
-
-            var clipAnimations = importer.clipAnimations.Length == 0
-                ? importer.defaultClipAnimations
-                : importer.clipAnimations;
-
-            foreach (var clipAnimation in clipAnimations)
-            {
-                clipAnimation.lockRootRotation = true;
-                clipAnimation.keepOriginalOrientation = true;
-                clipAnimation.lockRootHeightY = true;
-                clipAnimation.keepOriginalPositionY = true;
-                clipAnimation.lockRootPositionXZ = true;
-                clipAnimation.keepOriginalPositionXZ = true;
-
-                if (string.IsNullOrEmpty(clipAnimation.name))
-                    clipAnimation.name = DefaultAnimationClipName;
-            }
-
-            importer.clipAnimations = clipAnimations;
-        }
-
-        private static void RestoreRootBones(
-            IEnumerable<(SkinnedMeshRenderer renderer, Transform rootBone)> originalRootBones)
-        {
-            foreach (var (renderer, rootBone) in originalRootBones)
-                renderer.rootBone = rootBone;
         }
     }
 }
