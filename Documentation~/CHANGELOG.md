@@ -1,5 +1,19 @@
 # Changelog[^format]
 
+## [2.2.1] - 2026-12-03
+
+### Changed
+
+- Separate FBX export component
+
+### Fixed
+
+- Verify player validity in recorder
+
+### Removed
+
+- Unnecessary file metadata handling code
+
 ## [2.2.0] - 2026-11-20
 
 ### Added
@@ -378,6 +392,7 @@ v2 can read pre-2.0.0 logs, but not write them.
 
 - リリース
 
+[2.2.1]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.1.0...v2.1.1
