@@ -8,13 +8,10 @@ HUMR is a motion capture tool that records user's movements into the VRChat log 
 
 ## Installation
 
-> [!WARNING]
-> Remove old pre-2.0.0 files before importing: `Packages/HUMR OutputLogLoader` and `Prefabs`, `ReadMe`, `Scenes` and `Scripts` in `Assets/HUMR` folder. This is done automatically if installed using VPM.
-
 ### Requirements
 
 - [PC version of VRChat](https://store.steampowered.com/app/438100/VRChat/)
-- Unity \[[2022.3.22f1](https://unity.com/releases/editor/whats-new/2022.3.22f1),[6000.0.67f1](https://unity.com/releases/editor/whats-new/6000.0.67f1)\]
+- Unity Editor \[[2022.3.22f1](https://unity.com/releases/editor/whats-new/2022.3.22f1),[6000.0.67f1](https://unity.com/releases/editor/whats-new/6000.0.67f1)\]
 - FBX Exporter `>= 4.2.1` - Installed automatically from Unity Registry
 
 #### Optional packages
@@ -23,7 +20,7 @@ HUMR is a motion capture tool that records user's movements into the VRChat log 
 
 ### Install via Unity package
 
-The VRChat SDK is not needed to load a recording and export it as `.fbx`. If you want to do it without VPM, download [the `.unitypackage` from releases](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/releases/latest) and import it into a Unity 2022.3.22f1 project.
+The VRChat SDK is not needed to load recordings and export them as `.fbx`. If you want to do it without VPM, download [the `.unitypackage` from releases](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/releases/latest) and import it into a Unity project.
 
 ### VRChat Package Manager
 
@@ -62,7 +59,9 @@ Recording camera motion: [Camera.md](Documentation~/Camera/Camera.md)
 
 ## Contributing
 
-[Issues](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues) and [Pull requests](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/pulls) are welcome! There's already a lot of features planned for [v2.1](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/milestone/2) and [further](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/milestones)!
+*Full guide: [CONTRIBUTING.md](CONTRIBUTING.md)*
+
+[Issues](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues) and [Pull requests](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/pulls) are welcome! There's already a lot of features planned for [v2.3](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/milestone/4) and [further](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues/5)!
 
 ## License
 
