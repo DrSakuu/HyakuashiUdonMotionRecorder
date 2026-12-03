@@ -13,7 +13,7 @@ namespace DrSakuu.Humr
         {
             _player = Networking.LocalPlayer;
             TargetType = TargetType.BoneRotations;
-            targetName = _player.displayName;
+            if (Utilities.IsValid(_player)) targetName = _player.displayName;
             RecordingObjects = new object[1 + HumanTrait.BoneCount];
 
             RecordIsReady = false;
@@ -22,7 +22,7 @@ namespace DrSakuu.Humr
 
         public override void OnAvatarChanged(VRCPlayerApi player)
         {
-            if (!player.isLocal) return;
+            if (!Utilities.IsValid(player) || !player.isLocal) return;
 
             if (RecordIsReady)
             {
@@ -36,7 +36,7 @@ namespace DrSakuu.Humr
 
         public override void OnAvatarEyeHeightChanged(VRCPlayerApi player, float prevEyeHeightAsMeters)
         {
-            if (!player.isLocal) return;
+            if (!Utilities.IsValid(player) || !player.isLocal) return;
 
             RestartTake();
         }
@@ -67,6 +67,8 @@ namespace DrSakuu.Humr
 
         protected override void UpdateRecordingObjects()
         {
+            if (!Utilities.IsValid(_player)) return;
+        
             var hipsPosition = _player.GetBonePosition(HumanBodyBones.Hips);
             var inverseRotation = Quaternion.identity;
             switch (recordingSpace)
