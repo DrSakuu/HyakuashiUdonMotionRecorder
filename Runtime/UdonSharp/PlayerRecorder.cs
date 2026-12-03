@@ -81,6 +81,9 @@ namespace DrSakuu.Humr
                     hipsPosition = RecordingStartInverseRotation * (hipsPosition - RecordingStartPosition);
                     inverseRotation = RecordingStartInverseRotation;
                     break;
+                case RecordingSpace.World:
+                default:
+                    break;
             }
             RecordingObjects[0] = hipsPosition;
             for (var i = 0; i < HumanTrait.BoneCount; i++)
