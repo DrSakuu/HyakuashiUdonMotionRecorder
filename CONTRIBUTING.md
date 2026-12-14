@@ -26,4 +26,6 @@ Use a saved VRChat log and a humanoid avatar matching the one in the recording. 
 
 ## Pull requests
 
-Keep the pull request focused on one change. Describe the behavior before and after, link the related issue if there is one, and say which Unity version and scene or recording you tested with. If the change affects how people record or export a take, update the corresponding guide in `Documentation~/`.
+Check [code-style.md](Documentation%7E/Dev/code-style.md) before starting to write code.
+
+Keep the pull request focused on one change. Describe the behavior before and after, link the related issue if there is one, and say which Unity version and scene or recording you tested with. Update documentation and changelog when making code changes, but only commit when a feature is done.
