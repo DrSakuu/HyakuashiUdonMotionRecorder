@@ -22,8 +22,8 @@ namespace DrSakuu.Humr
     public static class HumrLogger
     {
         public const string HumrTag = "[HUMR]";
-        public const string LegacyHumrTag = "HUMR:";
-        public const string RecordingTag = "RECORDING";
+        public const string FrameV1Tag = "HUMR:";
+        public const string FrameV2Tag = "RECORDING";
 
         public const char FieldDelimiter = ';';
         public const char VariableDelimiter = ',';
@@ -77,8 +77,8 @@ namespace DrSakuu.Humr
         private const string ReservedCharacters = "\\;|=\r\n";
         private const string FloatFormat = "F6";
         private const string UnsupportedType = "Unsupported";
-        public const string HumrRecordingPrefix = HumrTag + " " + RecordingTag;
-        public const string LegacyHumrPrefix = LegacyHumrTag;
+        public const string FrameV2Prefix = HumrTag + " " + FrameV2Tag;
+        public const string FrameV1Prefix = FrameV1Tag;
 
         public static void LogFields(string lineType, params string[] fields)
         {
@@ -141,7 +141,7 @@ namespace DrSakuu.Humr
             var timeText = FormatFloat(time);
             var escapedTargetName = EscapeField(targetName);
 
-            return string.Join(FieldDelimiter, RecordingTag, recorderText, escapedTargetName, takeTimestamp, timeText);
+            return string.Join(FieldDelimiter, FrameV2Tag, recorderText, escapedTargetName, takeTimestamp, timeText);
         }
 
         public static string EscapeField(string value)
@@ -263,26 +263,26 @@ namespace DrSakuu.Humr
             return string.Join(VariableDelimiter, components);
         }
 
-        public static int AnyHumrFrameStartIndex(string line)
+        public static int AnyFrameStartIndex(string line)
         {
-            var frameStartIndex = HumrFrameStartIndex(line);
-            return frameStartIndex >= 0 ? frameStartIndex : LegacyHumrFrameStartIndex(line);
+            var frameStartIndex = FrameV2StartIndex(line);
+            return frameStartIndex >= 0 ? frameStartIndex : FrameV1StartIndex(line);
         }
 
-        public static int HumrFrameStartIndex(string line)
+        public static int FrameV2StartIndex(string line)
         {
-            if (!line.StartsWith(HumrRecordingPrefix, StringComparison.Ordinal)) return -1;
+            if (!line.StartsWith(FrameV2Prefix, StringComparison.Ordinal)) return -1;
 
-            var delimiterIndex = HumrRecordingPrefix.Length;
+            var delimiterIndex = FrameV2Prefix.Length;
             return line.Length > delimiterIndex && line[delimiterIndex] == FieldDelimiter
                 ? delimiterIndex + 1
                 : -1;
         }
 
-        public static int LegacyHumrFrameStartIndex(string line)
+        public static int FrameV1StartIndex(string line)
         {
-            return line.StartsWith(LegacyHumrPrefix, StringComparison.Ordinal)
-                ? LegacyHumrPrefix.Length
+            return line.StartsWith(FrameV1Prefix, StringComparison.Ordinal)
+                ? FrameV1Prefix.Length
                 : -1;
         }
 
@@ -315,15 +315,15 @@ namespace DrSakuu.Humr
             return line.Substring(0, delimiterIndex);
         }
 
-        public static string SplitLegacyLine(string line, string targetName)
+        public static string SplitFrameV1Line(string line, string targetName)
         {
-            var targetPrefix = $"{LegacyHumrPrefix}{targetName}";
+            var targetPrefix = $"{FrameV1Prefix}{targetName}";
             return line.StartsWith(targetPrefix, StringComparison.Ordinal)
                 ? line.Substring(targetPrefix.Length)
                 : null;
         }
 
-        public static string[] SplitLegacyFrame(string frame)
+        public static string[] SplitFrameV1(string frame)
         {
             return frame.Split(VariableDelimiter);
         }
@@ -341,7 +341,7 @@ namespace DrSakuu.Humr
         {
             var targetPrefix = string.Join(
                 FieldDelimiter,
-                HumrRecordingPrefix,
+                FrameV2Prefix,
                 RecorderTypeToString(recorderType),
                 EscapeField(targetName),
                 string.Empty);

@@ -212,7 +212,7 @@ namespace DrSakuu.Humr
                 : recordFramerate;
             HumrLogger.LogFields(
                 HumrLogger.LineTypeMetadataV2,
-                HumrLogger.FormatField(HumrLogger.FieldFrameIdentifier, HumrLogger.RecordingTag),
+                HumrLogger.FormatField(HumrLogger.FieldFrameIdentifier, HumrLogger.FrameV2Tag),
                 HumrLogger.FormatRecorderTypeField(RecorderType),
                 HumrLogger.FormatTargetNameField(targetName),
                 HumrLogger.FormatTakeTimestampField(_takeTimestamp),

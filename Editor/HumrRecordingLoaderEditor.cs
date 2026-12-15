@@ -341,7 +341,7 @@ namespace DrSakuu.Humr.Editor
                 var logLines = HumrLogParser.LoadHumrLogLines(_currentFile.path);
 
                 if (targetTuple.frameType == FrameType.BoneRotationsV1)
-                    logLines = HumrLogParser.ConvertLegacyLines(logLines, targetTuple.name);
+                    logLines = HumrLogParser.ConvertFrameV1Lines(logLines, targetTuple.name);
 
                 _currentTakes = HumrLogParser.ParseTakes(logLines, targetTuple);
                 entry.Takes[targetTuple] = _currentTakes;

@@ -159,13 +159,13 @@ namespace DrSakuu.Humr.Editor
             while (reader.ReadLine() is { } line)
             {
                 line = RemoveLogPrefix(line);
-                if (HumrLogger.AnyHumrFrameStartIndex(line) >= 0)
+                if (HumrLogger.AnyFrameStartIndex(line) >= 0)
                     lines.Add(line);
             }
             return lines.ToArray();
         }
 
-        public static string[] ConvertLegacyLines(string[] logLines, string targetName)
+        public static string[] ConvertFrameV1Lines(string[] logLines, string targetName)
         {
             const FrameType frameType = FrameType.BoneRotationsV1;
 
@@ -175,14 +175,14 @@ namespace DrSakuu.Humr.Editor
 
             foreach (var line in logLines)
             {
-                var legacyFrame = HumrLogger.SplitLegacyLine(line, targetName);
-                if (legacyFrame == null) continue;
+                var frameV1 = HumrLogger.SplitFrameV1Line(line, targetName);
+                if (frameV1 == null) continue;
 
-                var legacyFrameParts = HumrLogger.SplitLegacyFrame(legacyFrame);
-                if (legacyFrameParts.Length < 4) continue;
+                var frameV1Parts = HumrLogger.SplitFrameV1(frameV1);
+                if (frameV1Parts.Length < 4) continue;
 
                 if (!float.TryParse(
-                        legacyFrameParts[0],
+                        frameV1Parts[0],
                         NumberStyles.Float,
                         CultureInfo.InvariantCulture,
                         out var time))
@@ -199,19 +199,19 @@ namespace DrSakuu.Humr.Editor
                 previousTime = time;
 
                 var hipsPosition = HumrLogger.JoinComponents(
-                    legacyFrameParts[1],
-                    legacyFrameParts[2],
-                    legacyFrameParts[3]);
+                    frameV1Parts[1],
+                    frameV1Parts[2],
+                    frameV1Parts[3]);
 
                 frame = HumrLogger.AppendObject(frame, hipsPosition);
 
-                for (var i = 4; i + 3 < legacyFrameParts.Length; i += 4)
+                for (var i = 4; i + 3 < frameV1Parts.Length; i += 4)
                 {
                     var quaternion = HumrLogger.JoinComponents(
-                        legacyFrameParts[i],
-                        legacyFrameParts[i + 1],
-                        legacyFrameParts[i + 2],
-                        legacyFrameParts[i + 3]);
+                        frameV1Parts[i],
+                        frameV1Parts[i + 1],
+                        frameV1Parts[i + 2],
+                        frameV1Parts[i + 3]);
 
                     frame = HumrLogger.AppendObject(frame, quaternion);
                 }
@@ -231,7 +231,7 @@ namespace DrSakuu.Humr.Editor
             var previousTime = 0f;
             var deltaTimesList = new List<float>();
             var recorderText = HumrLogger.RecorderTypeToString(targetTuple.recorderType);
-            var targetPrefix = $"{HumrLogger.HumrRecordingPrefix};{recorderText};{HumrLogger.EscapeField(targetTuple.name)};";
+            var targetPrefix = $"{HumrLogger.FrameV2Prefix};{recorderText};{HumrLogger.EscapeField(targetTuple.name)};";
             var rotations = new Quaternion[HumanTrait.BoneCount];
 
             foreach (var line in lines)
@@ -310,15 +310,15 @@ namespace DrSakuu.Humr.Editor
         {
             using var reader = OpenReadOnlyTextFile(filePath);
             var buffer = new char[16 * 1024];
-            var overlapLength = Math.Max(HumrLogger.HumrRecordingPrefix.Length, HumrLogger.LegacyHumrPrefix.Length) - 1;
+            var overlapLength = Math.Max(HumrLogger.FrameV2Prefix.Length, HumrLogger.FrameV1Prefix.Length) - 1;
             var retained = 0;
             int read;
             while ((read = reader.Read(buffer, retained, buffer.Length - retained)) > 0)
             {
                 var count = retained + read;
                 var text = buffer.AsSpan(0, count);
-                if (text.IndexOf(HumrLogger.HumrRecordingPrefix.AsSpan()) >= 0 ||
-                    text.IndexOf(HumrLogger.LegacyHumrPrefix.AsSpan()) >= 0)
+                if (text.IndexOf(HumrLogger.FrameV2Prefix.AsSpan()) >= 0 ||
+                    text.IndexOf(HumrLogger.FrameV1Prefix.AsSpan()) >= 0)
                     return true;
 
                 // Preserve partial markers, including when a read returns fewer characters than requested.
@@ -374,7 +374,7 @@ namespace DrSakuu.Humr.Editor
             while (reader.ReadLine() is { } line)
             {
                 line = RemoveLogPrefix(line);
-                var target = ExtractHumrOrLegacyTarget(line);
+                var target = ExtractHumrOrFrameV1Target(line);
                 if (target.Item1 == RecorderType.Unknown) continue;
 
                 targets.Add(target);
@@ -392,19 +392,19 @@ namespace DrSakuu.Humr.Editor
             return LogPrefixCleanupRegex.Replace(line, string.Empty);
         }
 
-        private static (RecorderType, FrameType, string) ExtractHumrOrLegacyTarget(string line)
+        private static (RecorderType, FrameType, string) ExtractHumrOrFrameV1Target(string line)
         {
-            if (HumrLogger.HumrFrameStartIndex(line) >= 0)
+            if (HumrLogger.FrameV2StartIndex(line) >= 0)
                 return ExtractTarget(line);
 
-            return HumrLogger.LegacyHumrFrameStartIndex(line) >= 0
-                ? ExtractLegacyTarget(line)
+            return HumrLogger.FrameV1StartIndex(line) >= 0
+                ? ExtractFrameV1Target(line)
                 : CorruptTargetTuple;
         }
 
         private static (RecorderType, FrameType, string) ExtractTarget(string line)
         {
-            var frameStartIndex = HumrLogger.HumrFrameStartIndex(line);
+            var frameStartIndex = HumrLogger.FrameV2StartIndex(line);
             if (frameStartIndex < 0) return CorruptTargetTuple;
 
             var frame = line.Substring(frameStartIndex);
@@ -426,9 +426,9 @@ namespace DrSakuu.Humr.Editor
                 : (recorderType, frameType, HumrLogger.UnescapeField(targetName));
         }
 
-        private static (RecorderType, FrameType, string) ExtractLegacyTarget(string line)
+        private static (RecorderType, FrameType, string) ExtractFrameV1Target(string line)
         {
-            var frameStartIndex = HumrLogger.LegacyHumrFrameStartIndex(line);
+            var frameStartIndex = HumrLogger.FrameV1StartIndex(line);
             if (frameStartIndex < 0) return CorruptTargetTuple;
 
             var dataSegment = line.Substring(frameStartIndex).Trim();
