@@ -18,8 +18,9 @@ namespace DrSakuu.Humr
         private const string LegacyHumrTag = "HUMR:";
         private const string LogTagPrefix = "-  ";
         private const string RecordingTag = "RECORDING";
-        private const char VariableDelimiter = ';';
-        private const char ComponentDelimiter = ',';
+        private const char FieldDelimiter = ';';
+        private const char VariableDelimiter = ',';
+        private const string ReservedCharacters = "\\;|=\r\n";
         private const string FloatFormat = "F6";
         private const string UnsupportedTargetType = "Unsupported";
         public const string HumrRecordingPrefix = LogTagPrefix + HumrTag + " " + RecordingTag;
@@ -49,8 +50,92 @@ namespace DrSakuu.Humr
         {
             var typeText = TargetTypeToString(targetType);
             var timeText = FormatFloat(time);
-        
-            return string.Join(VariableDelimiter, RecordingTag, typeText, targetName, takeTimestamp, timeText);
+            var escapedTargetName = EscapeField(targetName);
+
+            return string.Join(FieldDelimiter, RecordingTag, typeText, escapedTargetName, takeTimestamp, timeText);
+        }
+
+        public static string EscapeField(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+
+            var result = new System.Text.StringBuilder(value.Length);
+            foreach (var character in value)
+            {
+                if (ReservedCharacters.IndexOf(character) < 0)
+                {
+                    result.Append(character);
+                    continue;
+                }
+
+                switch (character)
+                {
+                    case '\\':
+                        result.Append("\\\\");
+                        break;
+                    case ';':
+                        result.Append("\\;");
+                        break;
+                    case '|':
+                        result.Append("\\|");
+                        break;
+                    case '=':
+                        result.Append("\\=");
+                        break;
+                    case '\r':
+                        result.Append("\\r");
+                        break;
+                    case '\n':
+                        result.Append("\\n");
+                        break;
+                }
+            }
+
+            return result.ToString();
+        }
+
+        public static string UnescapeField(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+
+            var result = new System.Text.StringBuilder(value.Length);
+            for (var i = 0; i < value.Length; i++)
+            {
+                if (value[i] != '\\' || i + 1 >= value.Length)
+                {
+                    result.Append(value[i]);
+                    continue;
+                }
+
+                var escaped = value[++i];
+                switch (escaped)
+                {
+                    case '\\':
+                        result.Append('\\');
+                        break;
+                    case ';':
+                        result.Append(';');
+                        break;
+                    case '|':
+                        result.Append('|');
+                        break;
+                    case '=':
+                        result.Append('=');
+                        break;
+                    case 'r':
+                        result.Append('\r');
+                        break;
+                    case 'n':
+                        result.Append('\n');
+                        break;
+                    default:
+                        result.Append('\\');
+                        result.Append(escaped);
+                        break;
+                }
+            }
+
+            return result.ToString();
         }
 
         public static string AppendObject(string outputString, object recordedObject)
@@ -69,12 +154,12 @@ namespace DrSakuu.Humr
                     break;
             }
             
-            return string.Join(VariableDelimiter, outputString, valueText);
+            return string.Join(FieldDelimiter, outputString, valueText);
         }
 
         public static string JoinComponents(params object[] components)
         {
-            return string.Join(ComponentDelimiter, components);
+            return string.Join(VariableDelimiter, components);
         }
 
         public static int AnyHumrFrameStartIndex(string line)
@@ -97,7 +182,25 @@ namespace DrSakuu.Humr
         {
             remaining = line;
 
-            var delimiterIndex = line.IndexOf(VariableDelimiter);
+            var delimiterIndex = -1;
+            var escaped = false;
+            for (var i = 0; i < line.Length; i++)
+            {
+                if (line[i] == '\\')
+                {
+                    escaped = !escaped;
+                    continue;
+                }
+
+                if (line[i] == FieldDelimiter && !escaped)
+                {
+                    delimiterIndex = i;
+                    break;
+                }
+
+                escaped = false;
+            }
+
             if (delimiterIndex < 0) return null;
 
             remaining = line.Substring(delimiterIndex + 1);
@@ -112,7 +215,7 @@ namespace DrSakuu.Humr
 
         public static string[] SplitLegacyFrame(string frame)
         {
-            return frame.Split(ComponentDelimiter);
+            return frame.Split(VariableDelimiter);
         }
 
         public static string JoinLogPrefixToFrame(string prefix, string frame)
@@ -123,10 +226,10 @@ namespace DrSakuu.Humr
         public static int TargetFrameStartIndex(string line, TargetType targetType, string targetName)
         {
             var targetPrefix = string.Join(
-                VariableDelimiter,
+                FieldDelimiter,
                 HumrRecordingPrefix,
                 targetType,
-                targetName,
+                EscapeField(targetName),
                 string.Empty);
 
             return FindDataStartIndex(line, targetPrefix);
@@ -134,14 +237,14 @@ namespace DrSakuu.Humr
 
         public static string[] SplitFrame(string frame)
         {
-            return frame.Split(VariableDelimiter);
+            return frame.Split(FieldDelimiter);
         }
 
         public static bool TryParseVector3(string vector3String, out Vector3 vector)
         {
             vector = default;
 
-            var components = vector3String.Split(ComponentDelimiter);
+            var components = vector3String.Split(VariableDelimiter);
             if (components.Length != 3) return false;
 
             if (!TryParseFloat(components[0], out var x)) return false;
@@ -156,7 +259,7 @@ namespace DrSakuu.Humr
         {
             quaternion = default;
 
-            var components = quaternionString.Split(ComponentDelimiter);
+            var components = quaternionString.Split(VariableDelimiter);
             if (components.Length != 4) return false;
 
             if (!TryParseFloat(components[0], out var x)) return false;

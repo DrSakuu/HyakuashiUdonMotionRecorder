@@ -215,7 +215,7 @@ namespace DrSakuu.Humr.Editor
             var currentTake = CreateRecordingTake(targetTuple);
             var previousTime = 0f;
             var deltaTimesList = new List<float>();
-            var targetPrefix = $"{HumrLogger.HumrRecordingPrefix};{targetTuple.type};{targetTuple.name};";
+            var targetPrefix = $"{HumrLogger.HumrRecordingPrefix};{targetTuple.type};{HumrLogger.EscapeField(targetTuple.name)};";
             var rotations = new Quaternion[HumanTrait.BoneCount];
 
             foreach (var line in lines)
@@ -395,7 +395,7 @@ namespace DrSakuu.Humr.Editor
             var targetName = HumrLogger.SplitNextVariable(remaining, out _);
             return string.IsNullOrEmpty(targetName)
                 ? CorruptTargetTuple
-                : (targetType, targetName);
+                : (targetType, HumrLogger.UnescapeField(targetName));
         }
 
         private static (TargetType, string) ExtractLegacyTarget(string line)
