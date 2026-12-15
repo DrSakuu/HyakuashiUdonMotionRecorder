@@ -455,7 +455,7 @@ A share file is untrusted input. The loader must:
 - A project with HUMR installed can load an old or new share file as long as `version` is supported.
 - Older HUMR versions cannot load `.humrshare`; the button does not exist there. This is expected.
 - A newer package can read version 1 files.
-- `TargetType` and `LogFormat` strings reuse the existing wire names so old logs and new files agree.
+- `RecorderType` and `LogFormat` strings reuse the existing wire names so old logs and new files agree.
 - Humanoid exports still require a humanoid animator in the receiving project. Object exports work
   without one.
 - Do not depend on `JsonUtility` serializing `AnimationCurve`, `Vector3` or `Quaternion`; the DTOs use

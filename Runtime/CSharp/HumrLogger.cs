@@ -4,12 +4,19 @@ using UnityEngine;
 
 namespace DrSakuu.Humr
 {
-    public enum TargetType
+    public enum RecorderType
     {
         Unknown,
-        Legacy,
         BoneRotations,
         Object
+    }
+
+    public enum FrameType
+    {
+        Unknown,
+        BoneRotationsV1,
+        BoneRotationsV2,
+        ObjectV2
     }
 
     public static class HumrLogger
@@ -21,7 +28,7 @@ namespace DrSakuu.Humr
         private const char VariableDelimiter = ',';
         private const string ReservedCharacters = "\\;|=\r\n";
         private const string FloatFormat = "F6";
-        private const string UnsupportedTargetType = "Unsupported";
+        private const string UnsupportedType = "Unsupported";
         public const string HumrRecordingPrefix = HumrTag + " " + RecordingTag;
         public const string LegacyHumrPrefix = LegacyHumrTag;
 
@@ -45,13 +52,18 @@ namespace DrSakuu.Humr
             Debug.LogAssertion($"{HumrTag} {message}");
         }
 
-        public static string InitializeFrame(TargetType targetType, string targetName, long takeTimestamp, float time)
+        public static string InitializeFrame(
+            RecorderType recorderType,
+            FrameType frameType,
+            string targetName,
+            long takeTimestamp,
+            float time)
         {
-            var typeText = TargetTypeToString(targetType);
+            var recorderText = RecorderTypeToString(recorderType);
             var timeText = FormatFloat(time);
             var escapedTargetName = EscapeField(targetName);
 
-            return string.Join(FieldDelimiter, RecordingTag, typeText, escapedTargetName, takeTimestamp, timeText);
+            return string.Join(FieldDelimiter, RecordingTag, recorderText, escapedTargetName, takeTimestamp, timeText);
         }
 
         public static string EscapeField(string value)
@@ -243,12 +255,16 @@ namespace DrSakuu.Humr
             return $"{HumrTag} {frame}";
         }
 
-        public static int TargetFrameStartIndex(string line, TargetType targetType, string targetName)
+        public static int TargetFrameStartIndex(
+            string line,
+            RecorderType recorderType,
+            FrameType frameType,
+            string targetName)
         {
             var targetPrefix = string.Join(
                 FieldDelimiter,
                 HumrRecordingPrefix,
-                targetType,
+                RecorderTypeToString(recorderType),
                 EscapeField(targetName),
                 string.Empty);
 
@@ -291,18 +307,16 @@ namespace DrSakuu.Humr
             return true;
         }
 
-        private static string TargetTypeToString(TargetType targetType)
+        public static string RecorderTypeToString(RecorderType recorderType)
         {
-            switch (targetType)
+            switch (recorderType)
             {
-                case TargetType.Legacy:
-                    return nameof(TargetType.Legacy);
-                case TargetType.BoneRotations:
-                    return nameof(TargetType.BoneRotations);
-                case TargetType.Object:
-                    return nameof(TargetType.Object);
+                case RecorderType.BoneRotations:
+                    return nameof(RecorderType.BoneRotations);
+                case RecorderType.Object:
+                    return nameof(RecorderType.Object);
                 default:
-                    return UnsupportedTargetType;
+                    return UnsupportedType;
             }
         }
 

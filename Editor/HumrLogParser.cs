@@ -24,13 +24,14 @@ namespace DrSakuu.Humr.Editor
         public string fileName;
         public RecordingTake[] takes;
         public DateTime LastWriteTime;
-        public (TargetType type, string name)[] Targets;
+        public (RecorderType recorderType, FrameType frameType, string name)[] Targets;
     }
 
     [Serializable]
     public class RecordingTake
     {
-        public TargetType targetType;
+        public FrameType frameType;
+        public RecorderType recorderType;
         public string targetName;
         public long takeTimestamp;
         public string takeName;
@@ -113,7 +114,8 @@ namespace DrSakuu.Humr.Editor
     public static class HumrLogParser
     {
 
-        private static readonly (TargetType, string) CorruptTargetTuple = (TargetType.Unknown, "HUMR data is corrupt");
+        private static readonly (RecorderType, FrameType, string) CorruptTargetTuple =
+            (RecorderType.Unknown, FrameType.Unknown, "HUMR data is corrupt");
         private static readonly Regex LogFileNameCleanupRegex = new(@"^output_log_|\.txt$", RegexOptions.Compiled);
         private static readonly Regex LogPrefixCleanupRegex = new(
             @"^(?:\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2} \w+\s+)?-  (?=\[HUMR\]|HUMR:)",
@@ -140,13 +142,13 @@ namespace DrSakuu.Humr.Editor
             };
         }
 
-        public static (TargetType, string)[] ScanTargets(RecordingFile file)
+        public static (RecorderType recorderType, FrameType frameType, string name)[] ScanTargets(RecordingFile file)
         {
             return file.type switch
             {
                 LogType.Humr => ScanHumrTargets(file),
                 LogType.Corrupt => new[] { CorruptTargetTuple },
-                _ => new[] { (TargetType.Unknown, "No HUMR data") }
+                _ => new[] { (RecorderType.Unknown, FrameType.Unknown, "No HUMR data") }
             };
         }
 
@@ -165,7 +167,7 @@ namespace DrSakuu.Humr.Editor
 
         public static string[] ConvertLegacyLines(string[] logLines, string targetName)
         {
-            const TargetType targetType = TargetType.Legacy;
+            const FrameType frameType = FrameType.BoneRotationsV1;
 
             var convertedLines = new List<string>();
             var previousTime = 0f;
@@ -188,7 +190,12 @@ namespace DrSakuu.Humr.Editor
 
                 if (previousTime > time) takeTimestamp++;
 
-                var frame = HumrLogger.InitializeFrame(targetType, targetName, takeTimestamp, time);
+                var frame = HumrLogger.InitializeFrame(
+                    RecorderType.BoneRotations,
+                    frameType,
+                    targetName,
+                    takeTimestamp,
+                    time);
                 previousTime = time;
 
                 var hipsPosition = HumrLogger.JoinComponents(
@@ -215,13 +222,16 @@ namespace DrSakuu.Humr.Editor
             return convertedLines.ToArray();
         }
 
-        public static RecordingTake[] ParseTakes(string[] lines, (TargetType type, string name) targetTuple)
+        public static RecordingTake[] ParseTakes(
+            string[] lines,
+            (RecorderType recorderType, FrameType frameType, string name) targetTuple)
         {
             var takesList = new List<RecordingTake>();
             var currentTake = CreateRecordingTake(targetTuple);
             var previousTime = 0f;
             var deltaTimesList = new List<float>();
-            var targetPrefix = $"{HumrLogger.HumrRecordingPrefix};{targetTuple.type};{HumrLogger.EscapeField(targetTuple.name)};";
+            var recorderText = HumrLogger.RecorderTypeToString(targetTuple.recorderType);
+            var targetPrefix = $"{HumrLogger.HumrRecordingPrefix};{recorderText};{HumrLogger.EscapeField(targetTuple.name)};";
             var rotations = new Quaternion[HumanTrait.BoneCount];
 
             foreach (var line in lines)
@@ -353,19 +363,19 @@ namespace DrSakuu.Humr.Editor
             return new StreamReader(fileStream, Encoding.UTF8, true, bufferSize);
         }
 
-        private static (TargetType, string)[] ScanHumrTargets(RecordingFile recordingFile)
+        private static (RecorderType, FrameType, string)[] ScanHumrTargets(RecordingFile recordingFile)
         {
             if (!File.Exists(recordingFile.path))
                 return new[] { CorruptTargetTuple };
 
-            var targets = new HashSet<(TargetType, string)>();
+            var targets = new HashSet<(RecorderType recorderType, FrameType frameType, string name)>();
 
             using var reader = OpenReadOnlyTextFile(recordingFile.path);
             while (reader.ReadLine() is { } line)
             {
                 line = RemoveLogPrefix(line);
                 var target = ExtractHumrOrLegacyTarget(line);
-                if (target.Item1 == TargetType.Unknown) continue;
+                if (target.Item1 == RecorderType.Unknown) continue;
 
                 targets.Add(target);
             }
@@ -382,7 +392,7 @@ namespace DrSakuu.Humr.Editor
             return LogPrefixCleanupRegex.Replace(line, string.Empty);
         }
 
-        private static (TargetType, string) ExtractHumrOrLegacyTarget(string line)
+        private static (RecorderType, FrameType, string) ExtractHumrOrLegacyTarget(string line)
         {
             if (HumrLogger.HumrFrameStartIndex(line) >= 0)
                 return ExtractTarget(line);
@@ -392,24 +402,31 @@ namespace DrSakuu.Humr.Editor
                 : CorruptTargetTuple;
         }
 
-        private static (TargetType, string) ExtractTarget(string line)
+        private static (RecorderType, FrameType, string) ExtractTarget(string line)
         {
             var frameStartIndex = HumrLogger.HumrFrameStartIndex(line);
             if (frameStartIndex < 0) return CorruptTargetTuple;
 
             var frame = line.Substring(frameStartIndex);
-            var targetTypeText = HumrLogger.SplitNextVariable(frame, out var remaining);
+            var recorderTypeText = HumrLogger.SplitNextVariable(frame, out var remaining);
 
-            if (!Enum.TryParse(targetTypeText, out TargetType targetType))
+            if (!Enum.TryParse(recorderTypeText, out RecorderType recorderType))
                 return CorruptTargetTuple;
+
+            var frameType = recorderType switch
+            {
+                RecorderType.BoneRotations => FrameType.BoneRotationsV2,
+                RecorderType.Object => FrameType.ObjectV2,
+                _ => FrameType.Unknown
+            };
 
             var targetName = HumrLogger.SplitNextVariable(remaining, out _);
             return string.IsNullOrEmpty(targetName)
                 ? CorruptTargetTuple
-                : (targetType, HumrLogger.UnescapeField(targetName));
+                : (recorderType, frameType, HumrLogger.UnescapeField(targetName));
         }
 
-        private static (TargetType, string) ExtractLegacyTarget(string line)
+        private static (RecorderType, FrameType, string) ExtractLegacyTarget(string line)
         {
             var frameStartIndex = HumrLogger.LegacyHumrFrameStartIndex(line);
             if (frameStartIndex < 0) return CorruptTargetTuple;
@@ -419,15 +436,19 @@ namespace DrSakuu.Humr.Editor
 
             return digitIndex == -1
                 ? CorruptTargetTuple
-                : (TargetType.Legacy, dataSegment.Substring(0, digitIndex));
+                : (RecorderType.BoneRotations, FrameType.BoneRotationsV1, dataSegment.Substring(0, digitIndex));
         }
 
         private static RecordingTake CreateRecordingTake(
-            (TargetType type, string name) targetTuple, long takeTimestamp = 0)
+            (RecorderType recorderType, FrameType frameType, string name) targetTuple,
+            long takeTimestamp = 0)
         {
-            RecordingTake take = targetTuple.type == TargetType.Object ? new ObjectTake() : new BoneRotationsTake();
+            RecordingTake take = targetTuple.recorderType == RecorderType.Object
+                ? new ObjectTake()
+                : new BoneRotationsTake();
 
-            take.targetType = targetTuple.type;
+            take.recorderType = targetTuple.recorderType;
+            take.frameType = targetTuple.frameType;
             take.targetName = targetTuple.name;
             take.takeTimestamp = takeTimestamp;
             return take;

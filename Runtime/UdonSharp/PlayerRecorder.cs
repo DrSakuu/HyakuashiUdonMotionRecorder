@@ -12,7 +12,8 @@ namespace DrSakuu.Humr
         public override void Start()
         {
             _player = Networking.LocalPlayer;
-            TargetType = TargetType.BoneRotations;
+            FrameType = FrameType.BoneRotationsV2;
+            RecorderType = RecorderType.BoneRotations;
             if (Utilities.IsValid(_player)) targetName = _player.displayName;
             RecordingObjects = new object[1 + HumanTrait.BoneCount];
 

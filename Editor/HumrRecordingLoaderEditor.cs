@@ -38,7 +38,9 @@ namespace DrSakuu.Humr.Editor
         {
             public (DateTime lastWriteTimeUtc, long length) Version;
             public RecordingFile File;
-            public readonly Dictionary<(TargetType type, string name), RecordingTake[]> Takes = new();
+            public readonly Dictionary<
+                (RecorderType recorderType, FrameType frameType, string name),
+                RecordingTake[]> Takes = new();
         }
 
         private static readonly Dictionary<string, RecordingCacheEntry> RecordingFileCache =
@@ -90,7 +92,8 @@ namespace DrSakuu.Humr.Editor
                 return $"DrSakuu.Humr.SelectedRecording.{avatarName}";
             }
         }
-        private TargetType CurrentTargetType => _currentFile.Targets[_loader.targetIndex].type;
+        private RecorderType CurrentRecorderType =>
+            _currentFile.Targets[_loader.targetIndex].recorderType;
 
         private void OnEnable()
         {
@@ -337,7 +340,7 @@ namespace DrSakuu.Humr.Editor
             {
                 var logLines = HumrLogParser.LoadHumrLogLines(_currentFile.path);
 
-                if (targetTuple.type == TargetType.Legacy)
+                if (targetTuple.frameType == FrameType.BoneRotationsV1)
                     logLines = HumrLogParser.ConvertLegacyLines(logLines, targetTuple.name);
 
                 _currentTakes = HumrLogParser.ParseTakes(logLines, targetTuple);
@@ -451,7 +454,7 @@ namespace DrSakuu.Humr.Editor
             _loader.targetIndex = Mathf.Clamp(_loader.targetIndex, 0, _currentFile.Targets.Length - 1);
 
             var targetOptions = _currentFile.Targets
-                .Select(targetTuple => $"{targetTuple.type}: {targetTuple.name}")
+                .Select(targetTuple => $"{FrameTypeToDisplayName(targetTuple.frameType)}: {targetTuple.name}")
                 .ToArray();
 
             EditorGUI.BeginChangeCheck();
@@ -481,18 +484,29 @@ namespace DrSakuu.Humr.Editor
             }
         }
 
+        private static string FrameTypeToDisplayName(FrameType frameType)
+        {
+            return frameType switch
+            {
+                FrameType.BoneRotationsV1 => "BoneRotations v1",
+                FrameType.BoneRotationsV2 => "BoneRotations v2",
+                FrameType.ObjectV2 => "Object v2",
+                _ => "Unknown"
+            };
+        }
+
         private bool ValidateHumanAnimator()
         {
-            if (!IsHumanoidBoneTarget(CurrentTargetType)) return true;
+            if (!IsHumanoidBoneTarget(CurrentRecorderType)) return true;
 
             var animator = _loader.Animator;
             var isHumanoidAvatar = animator != null && animator.avatar != null && animator.avatar.isHuman;
             return isHumanoidAvatar;
         }
 
-        private static bool IsHumanoidBoneTarget(TargetType targetType)
+        private static bool IsHumanoidBoneTarget(RecorderType recorderType)
         {
-            return targetType is TargetType.BoneRotations or TargetType.Legacy;
+            return recorderType == RecorderType.BoneRotations;
         }
 
         private void DrawTakeSummary(ref string errorMessage, bool validHuman)
@@ -596,12 +610,13 @@ namespace DrSakuu.Humr.Editor
             if (AnimType == AnimRigType.Generic)
                 return CreateGenericClip(take, _loader.Animator, AnimFps);
 
-            return take.targetType switch
+            return take.recorderType switch
             {
-                TargetType.BoneRotations => AnimationClipFactory.PopulateHumanoidClip(take, _loader.Animator, AnimFps),
-                TargetType.Legacy => AnimationClipFactory.PopulateHumanoidClip(take, _loader.Animator, AnimFps),
-                TargetType.Object => AnimationClipFactory.PopulateObjectClip(take, AnimFps),
-                _ => throw new NotImplementedException($"Unsupported target type: {take.targetType}")
+                RecorderType.BoneRotations =>
+                    AnimationClipFactory.PopulateHumanoidClip(take, _loader.Animator, AnimFps),
+                RecorderType.Object =>
+                    AnimationClipFactory.PopulateObjectClip(take, AnimFps),
+                _ => throw new NotImplementedException($"Unsupported recorder type: {take.recorderType}")
             };
         }
 
@@ -615,11 +630,13 @@ namespace DrSakuu.Humr.Editor
 
         private static AnimationClip CreateGenericClip(RecordingTake take, Animator animator, float fps)
         {
-            return take.targetType switch
+            return take.recorderType switch
             {
-                TargetType.BoneRotations or TargetType.Legacy => AnimationClipFactory.PopulateBoneRotationsClip(take, animator, fps),
-                TargetType.Object => AnimationClipFactory.PopulateObjectClip(take, fps),
-                _ => throw new NotImplementedException($"Unsupported target type: {take.targetType}")
+                RecorderType.BoneRotations =>
+                    AnimationClipFactory.PopulateBoneRotationsClip(take, animator, fps),
+                RecorderType.Object =>
+                    AnimationClipFactory.PopulateObjectClip(take, fps),
+                _ => throw new NotImplementedException($"Unsupported recorder type: {take.recorderType}")
             };
         }
 
@@ -641,7 +658,7 @@ namespace DrSakuu.Humr.Editor
                     exporter = _loader.gameObject.AddComponent<HumrFbxExporter>();
                     exporter.hideFlags = HideFlags.HideInInspector | HideFlags.DontSave;
                 }
-                HumrFbxExporterEditor.Export(exporter, exportPath, IsHumanoidBoneTarget(target.type),
+                HumrFbxExporterEditor.Export(exporter, exportPath, IsHumanoidBoneTarget(target.recorderType),
                     (animator, controller, ownedClips) =>
                     {
                         foreach (var take in _currentTakes)

@@ -7,7 +7,8 @@ namespace DrSakuu.Humr
     {
         public override void Start()
         {
-            TargetType = TargetType.Object;
+            FrameType = FrameType.ObjectV2;
+            RecorderType = RecorderType.Object;
             RecordingObjects = new object[3];
             base.Start();
         }

@@ -29,7 +29,8 @@ namespace DrSakuu.Humr
         protected RecordingSpace recordingSpace = RecordingSpace.Local;
 
         protected object[] RecordingObjects;
-        protected TargetType TargetType = TargetType.Object;
+        protected FrameType FrameType = FrameType.ObjectV2;
+        protected RecorderType RecorderType = RecorderType.Object;
         protected bool IsRecording;
         protected bool RecordIsReady = true;
         protected Vector3 RecordingStartPosition;
@@ -163,7 +164,9 @@ namespace DrSakuu.Humr
 
         private void RecordObjects()
         {
-            var outputString = HumrLogger.InitializeFrame(TargetType, targetName, _takeTimestamp, _recordTime);
+            var recorderType = RecorderType;
+            var frameType = FrameType;
+            var outputString = HumrLogger.InitializeFrame(recorderType, frameType, targetName, _takeTimestamp, _recordTime);
             UpdateRecordingObjects();
             foreach (var recObj in RecordingObjects) outputString = HumrLogger.AppendObject(outputString, recObj);
             HumrLogger.Log(outputString);
