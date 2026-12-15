@@ -248,6 +248,7 @@ namespace DrSakuu.Humr.Editor
                 "UnityEditor.Formats.Fbx.Exporter.ExportModelSettingsSerialize", throwOnError: true);
             var options = Activator.CreateInstance(optionsType, nonPublic: true);
             optionsType.GetMethod("SetUseMayaCompatibleNames").Invoke(options, new object[] { false });
+            optionsType.GetMethod("SetExportFormat").Invoke(options, new object[] { ExportFormat.Binary });
 
             var export = exporterType.GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
                 .Single(method => method.Name == "ExportObjects" && method.GetParameters().Length == 4);
