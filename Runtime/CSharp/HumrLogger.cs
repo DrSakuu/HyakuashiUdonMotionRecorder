@@ -16,15 +16,14 @@ namespace DrSakuu.Humr
     {
         private const string HumrTag = "[HUMR]";
         private const string LegacyHumrTag = "HUMR:";
-        private const string LogTagPrefix = "-  ";
         private const string RecordingTag = "RECORDING";
         private const char FieldDelimiter = ';';
         private const char VariableDelimiter = ',';
         private const string ReservedCharacters = "\\;|=\r\n";
         private const string FloatFormat = "F6";
         private const string UnsupportedTargetType = "Unsupported";
-        public const string HumrRecordingPrefix = LogTagPrefix + HumrTag + " " + RecordingTag;
-        public const string LegacyHumrPrefix = LogTagPrefix + LegacyHumrTag;
+        public const string HumrRecordingPrefix = HumrTag + " " + RecordingTag;
+        public const string LegacyHumrPrefix = LegacyHumrTag;
 
         public static void Log(object message)
         {
@@ -182,12 +181,19 @@ namespace DrSakuu.Humr
 
         public static int HumrFrameStartIndex(string line)
         {
-            return FindDataStartIndex(line, HumrRecordingPrefix, 1);
+            if (!line.StartsWith(HumrRecordingPrefix, StringComparison.Ordinal)) return -1;
+
+            var delimiterIndex = HumrRecordingPrefix.Length;
+            return line.Length > delimiterIndex && line[delimiterIndex] == FieldDelimiter
+                ? delimiterIndex + 1
+                : -1;
         }
 
         public static int LegacyHumrFrameStartIndex(string line)
         {
-            return FindDataStartIndex(line, LegacyHumrPrefix);
+            return line.StartsWith(LegacyHumrPrefix, StringComparison.Ordinal)
+                ? LegacyHumrPrefix.Length
+                : -1;
         }
 
         public static string SplitNextVariable(string line, out string remaining)
@@ -219,10 +225,12 @@ namespace DrSakuu.Humr
             return line.Substring(0, delimiterIndex);
         }
 
-        public static string[] SplitLegacyLine(string line, string targetName)
+        public static string SplitLegacyLine(string line, string targetName)
         {
             var targetPrefix = $"{LegacyHumrPrefix}{targetName}";
-            return line.Split(new[] { targetPrefix }, StringSplitOptions.None);
+            return line.StartsWith(targetPrefix, StringComparison.Ordinal)
+                ? line.Substring(targetPrefix.Length)
+                : null;
         }
 
         public static string[] SplitLegacyFrame(string frame)
@@ -230,9 +238,9 @@ namespace DrSakuu.Humr
             return frame.Split(VariableDelimiter);
         }
 
-        public static string JoinLogPrefixToFrame(string prefix, string frame)
+        public static string JoinLogPrefixToFrame(string frame)
         {
-            return $"{prefix}{LogTagPrefix}{HumrTag} {frame}";
+            return $"{HumrTag} {frame}";
         }
 
         public static int TargetFrameStartIndex(string line, TargetType targetType, string targetName)
@@ -244,7 +252,7 @@ namespace DrSakuu.Humr
                 EscapeField(targetName),
                 string.Empty);
 
-            return FindDataStartIndex(line, targetPrefix);
+            return line.StartsWith(targetPrefix, StringComparison.Ordinal) ? targetPrefix.Length : -1;
         }
 
         public static string[] SplitFrame(string frame)
@@ -281,12 +289,6 @@ namespace DrSakuu.Humr
 
             quaternion = new Quaternion(x, y, z, w);
             return true;
-        }
-
-        private static int FindDataStartIndex(string line, string prefix, int extraOffset = 0)
-        {
-            var prefixIndex = line.IndexOf(prefix, StringComparison.Ordinal);
-            return prefixIndex < 0 ? -1 : prefixIndex + prefix.Length + extraOffset;
         }
 
         private static string TargetTypeToString(TargetType targetType)

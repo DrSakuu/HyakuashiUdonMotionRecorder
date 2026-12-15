@@ -115,6 +115,9 @@ namespace DrSakuu.Humr.Editor
 
         private static readonly (TargetType, string) CorruptTargetTuple = (TargetType.Unknown, "HUMR data is corrupt");
         private static readonly Regex LogFileNameCleanupRegex = new(@"^output_log_|\.txt$", RegexOptions.Compiled);
+        private static readonly Regex LogPrefixCleanupRegex = new(
+            @"^(?:\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2} \w+\s+)?-  (?=\[HUMR\]|HUMR:)",
+            RegexOptions.Compiled);
 
         public static RecordingFile CreateRecordingFile(string filePath, bool bypassDiskCache = false)
         {
@@ -152,8 +155,11 @@ namespace DrSakuu.Humr.Editor
             var lines = new List<string>();
             using var reader = OpenReadOnlyTextFile(path);
             while (reader.ReadLine() is { } line)
+            {
+                line = RemoveLogPrefix(line);
                 if (HumrLogger.AnyHumrFrameStartIndex(line) >= 0)
                     lines.Add(line);
+            }
             return lines.ToArray();
         }
 
@@ -167,10 +173,10 @@ namespace DrSakuu.Humr.Editor
 
             foreach (var line in logLines)
             {
-                var legacyLineParts = HumrLogger.SplitLegacyLine(line, targetName);
-                if (legacyLineParts.Length < 2) continue;
+                var legacyFrame = HumrLogger.SplitLegacyLine(line, targetName);
+                if (legacyFrame == null) continue;
 
-                var legacyFrameParts = HumrLogger.SplitLegacyFrame(legacyLineParts[1]);
+                var legacyFrameParts = HumrLogger.SplitLegacyFrame(legacyFrame);
                 if (legacyFrameParts.Length < 4) continue;
 
                 if (!float.TryParse(
@@ -203,7 +209,7 @@ namespace DrSakuu.Humr.Editor
                     frame = HumrLogger.AppendObject(frame, quaternion);
                 }
 
-                convertedLines.Add(HumrLogger.JoinLogPrefixToFrame(legacyLineParts[0], frame));
+                convertedLines.Add(HumrLogger.JoinLogPrefixToFrame(frame));
             }
 
             return convertedLines.ToArray();
@@ -220,10 +226,9 @@ namespace DrSakuu.Humr.Editor
 
             foreach (var line in lines)
             {
-                var frameStartIndex = line.IndexOf(targetPrefix, StringComparison.Ordinal);
-                if (frameStartIndex < 0) continue;
+                if (!line.StartsWith(targetPrefix, StringComparison.Ordinal)) continue;
 
-                var frameText = line.AsSpan(frameStartIndex + targetPrefix.Length);
+                var frameText = line.AsSpan(targetPrefix.Length);
                 if (!TryParseFrame(frameText, out var parsedFrame)) continue;
 
                 if (currentTake.takeTimestamp == 0 && currentTake.IsEmpty)
@@ -358,6 +363,7 @@ namespace DrSakuu.Humr.Editor
             using var reader = OpenReadOnlyTextFile(recordingFile.path);
             while (reader.ReadLine() is { } line)
             {
+                line = RemoveLogPrefix(line);
                 var target = ExtractHumrOrLegacyTarget(line);
                 if (target.Item1 == TargetType.Unknown) continue;
 
@@ -369,6 +375,11 @@ namespace DrSakuu.Humr.Editor
 
             recordingFile.type = LogType.Corrupt;
             return new[] { CorruptTargetTuple };
+        }
+
+        private static string RemoveLogPrefix(string line)
+        {
+            return LogPrefixCleanupRegex.Replace(line, string.Empty);
         }
 
         private static (TargetType, string) ExtractHumrOrLegacyTarget(string line)
