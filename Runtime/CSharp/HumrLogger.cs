@@ -94,6 +94,18 @@ namespace DrSakuu.Humr
             return result.ToString();
         }
 
+        public static string FilterReservedCharacters(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+
+            var result = new System.Text.StringBuilder(value.Length);
+            foreach (var character in value)
+                if (ReservedCharacters.IndexOf(character) < 0)
+                    result.Append(character);
+
+            return result.ToString();
+        }
+
         public static string UnescapeField(string value)
         {
             if (string.IsNullOrEmpty(value)) return value;
