@@ -21,16 +21,94 @@ namespace DrSakuu.Humr
 
     public static class HumrLogger
     {
-        private const string HumrTag = "[HUMR]";
-        private const string LegacyHumrTag = "HUMR:";
-        private const string RecordingTag = "RECORDING";
-        private const char FieldDelimiter = ';';
-        private const char VariableDelimiter = ',';
+        public const string HumrTag = "[HUMR]";
+        public const string LegacyHumrTag = "HUMR:";
+        public const string RecordingTag = "RECORDING";
+
+        public const char FieldDelimiter = ';';
+        public const char VariableDelimiter = ',';
+        public const char ListDelimiter = '|';
+
+        public const string LineTypeMetadataV1 = "METADATAv1";
+        public const string LineTypeMetadataV2 = "METADATAv2";
+        public const string LineTypeMetadataV3 = "METADATAv3";
+        public const string LineTypeHeaderV1 = "HEADERv1";
+        public const string LineTypeHeaderV2 = "HEADERv2";
+        public const string LineTypeHeaderV3 = "HEADERv3";
+        public const string LineTypeFrameV3 = "FRAMEv3";
+        public const string LineTypeEndV1 = "ENDv1";
+        public const string LineTypeEndV2 = "ENDv2";
+        public const string LineTypeEndV3 = "ENDv3";
+
+        public const string FieldFrameIdentifier = "FrameIdentifier";
+        public const string FieldRecorderType = "RecorderType";
+        public const string FieldFrameType = "FrameType";
+        public const string FieldTargetName = "TargetName";
+        public const string FieldLineType = "LineType";
+        public const string FieldTakeId = "TakeId";
+        public const string FieldStartedAt = "StartedAt";
+        public const string FieldTakeTimestamp = "TakeTimestamp";
+        public const string FieldTargetFramerate = "TargetFramerate";
+        public const string FieldSpace = "Space";
+        public const string FieldOriginPosition = "OriginPosition";
+        public const string FieldOriginRotation = "OriginRotation";
+        public const string FieldEyeHeight = "EyeHeight";
+        public const string FieldBones = "Bones";
+        public const string FieldBonePositions = "BonePositions";
+        public const string FieldTakeTime = "TakeTime";
+        public const string FieldTimeDuration = "TimeDuration";
+        public const string FieldFrameData = "FrameData";
+        public const string FieldHipPosition = "HipPosition";
+        public const string FieldBoneRotations = "BoneRotations";
+        public const string FieldPosition = "Position";
+        public const string FieldRotation = "Rotation";
+        public const string FieldScale = "Scale";
+        public const string FieldDuration = "Duration";
+        public const string FieldFrames = "Frames";
+        public const string FieldEndReason = "EndReason";
+
+        public const string EndReasonManualStopped = "ManualStopped";
+        public const string EndReasonAvatarChanged = "AvatarChanged";
+        public const string EndReasonEyeHeightChanged = "EyeHeightChanged";
+        public const string EndReasonUserStopped = "UserStopped";
+        public const string EndReasonError = "Error";
+        public const string EndReasonUnknown = "Unknown";
+
         private const string ReservedCharacters = "\\;|=\r\n";
         private const string FloatFormat = "F6";
         private const string UnsupportedType = "Unsupported";
         public const string HumrRecordingPrefix = HumrTag + " " + RecordingTag;
         public const string LegacyHumrPrefix = LegacyHumrTag;
+
+        public static void LogFields(string lineType, params string[] fields)
+        {
+            Log(lineType + FieldDelimiter + string.Join(FieldDelimiter, fields));
+        }
+
+        public static string FormatField(string fieldName, string fieldValue)
+        {
+            return $"{fieldName}={fieldValue}";
+        }
+
+        public static string FormatRecorderTypeField(RecorderType recorderType)
+        {
+            return FormatField(FieldRecorderType, RecorderTypeToString(recorderType));
+        }
+
+        public static string FormatTargetNameField(string targetName)
+        {
+            return FormatField(FieldTargetName, EscapeField(targetName));
+        }
+
+        public static string FormatTakeTimestampField(long takeTimestamp)
+        {
+            return FormatField(FieldTakeTimestamp, takeTimestamp.ToString());
+        }
+
+        public static string FormatFloatField(string fieldName, float value)
+        {
+            return FormatField(fieldName, FormatFloat(value));
+        }
 
         public static void Log(object message)
         {
@@ -320,7 +398,7 @@ namespace DrSakuu.Humr
             }
         }
 
-        private static string FormatVector3Components(Vector3 vector)
+        internal static string FormatVector3Components(Vector3 vector)
         {
             return JoinComponents(
                 FormatFloat(vector.x),
@@ -337,7 +415,7 @@ namespace DrSakuu.Humr
                 FormatFloat(quaternion.w));
         }
 
-        private static string FormatFloat(float value)
+        internal static string FormatFloat(float value)
         {
             return value.ToString(FloatFormat, CultureInfo.InvariantCulture);
         }

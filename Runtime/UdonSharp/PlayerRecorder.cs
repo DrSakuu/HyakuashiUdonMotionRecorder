@@ -27,7 +27,7 @@ namespace DrSakuu.Humr
 
             if (RecordIsReady)
             {
-                RestartTake();
+                RestartTake(HumrLogger.EndReasonAvatarChanged);
                 return;
             }
 
@@ -39,7 +39,7 @@ namespace DrSakuu.Humr
         {
             if (!Utilities.IsValid(player) || !player.isLocal) return;
 
-            RestartTake();
+            RestartTake(HumrLogger.EndReasonEyeHeightChanged);
         }
 
         public override void StartRecording()
@@ -50,13 +50,39 @@ namespace DrSakuu.Humr
             base.StartRecording();
         }
 
-        private void RestartTake()
+        private void RestartTake(string endReason)
         {
             if (!IsRecording || !RecordIsReady || _lastTakeStartFrame == Time.frameCount) return;
 
             // Start directly so the changed avatar's pose is not appended to the old take.
+            EndTake(endReason);
             StartRecording();
             HumrLogger.Log($"PlayerRecorder: restarted take after avatar or height change frame={Time.frameCount}");
+        }
+
+        protected override float GetEyeHeight()
+        {
+            return Utilities.IsValid(_player)
+                ? _player.GetAvatarEyeHeightAsMeters()
+                : 0f;
+        }
+
+        protected override string GetMetadataFields()
+        {
+            if (!Utilities.IsValid(_player))
+                return HumrLogger.FormatField(HumrLogger.FieldBones, "0");
+
+            var bonePositions = string.Empty;
+            for (var i = 0; i < HumanTrait.BoneCount; i++)
+            {
+                if (i > 0) bonePositions += "|";
+                var bonePosition = _player.GetBonePosition((HumanBodyBones)i);
+                bonePositions += HumrLogger.FormatVector3Components(bonePosition);
+            }
+
+            return HumrLogger.FormatField(HumrLogger.FieldBones, HumanTrait.BoneCount.ToString()) +
+                   HumrLogger.FieldDelimiter +
+                   HumrLogger.FormatField(HumrLogger.FieldBonePositions, bonePositions);
         }
 
         protected override void CaptureRecordingStart()
