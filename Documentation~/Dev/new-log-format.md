@@ -4,7 +4,7 @@
 
 - Versioned log lines that explain the type of each field
 - METADATA: information about the take like target framerate and recording coordinate space.
-- CALIBRATION: per-take calibration data like EyeHeight and BonePositions. Logged at the start of the take and periodically afterwards.
+- CALIBRATION: per-take calibration data like EyeHeight and BonePositions. PlayerRecorder logs it at the start of the take, 5 seconds after starting, and at the end of the take.
 - HEADER: field layout for FRAME lines
 - FRAME: recorded frames, v3 identifier: `FRAMEv3`, v2 identifier: `RECORDING`, v1 identifier: `HUMR:`.
 - END: metadata available only after recording has ended, like total duration and frames.

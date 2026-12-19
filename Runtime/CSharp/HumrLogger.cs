@@ -32,6 +32,9 @@ namespace DrSakuu.Humr
         public const string LineTypeMetadataV1 = "METADATAv1";
         public const string LineTypeMetadataV2 = "METADATAv2";
         public const string LineTypeMetadataV3 = "METADATAv3";
+        public const string LineTypeCalibrationV1 = "CALIBRATIONv1";
+        public const string LineTypeCalibrationV2 = "CALIBRATIONv2";
+        public const string LineTypeCalibrationV3 = "CALIBRATIONv3";
         public const string LineTypeHeaderV1 = "HEADERv1";
         public const string LineTypeHeaderV2 = "HEADERv2";
         public const string LineTypeHeaderV3 = "HEADERv3";
@@ -53,6 +56,7 @@ namespace DrSakuu.Humr
         public const string FieldOriginPosition = "OriginPosition";
         public const string FieldOriginRotation = "OriginRotation";
         public const string FieldEyeHeight = "EyeHeight";
+        public const string FieldRootPosition = "RootPosition";
         public const string FieldBones = "Bones";
         public const string FieldBonePositions = "BonePositions";
         public const string FieldTakeTime = "TakeTime";
@@ -406,7 +410,7 @@ namespace DrSakuu.Humr
                 FormatFloat(vector.z));
         }
 
-        private static string FormatQuaternionComponents(Quaternion quaternion)
+        internal static string FormatQuaternionComponents(Quaternion quaternion)
         {
             return JoinComponents(
                 FormatFloat(quaternion.x),

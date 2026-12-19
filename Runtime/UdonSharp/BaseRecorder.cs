@@ -35,13 +35,13 @@ namespace DrSakuu.Humr
         protected bool RecordIsReady = true;
         protected Vector3 RecordingStartPosition;
         protected Quaternion RecordingStartInverseRotation;
+        protected float TakeTime;
+        protected long TakeTimestamp;
 
         private RecorderListener[] _listeners = new RecorderListener[0];
         private float _nextRecordTime;
         private VRCPickup _pickup;
         private float _recordInterval;
-        private float _recordTime;
-        private long _takeTimestamp;
         private int _frameCount;
         private bool _metadataLogged;
         private bool _takeEnded;
@@ -68,7 +68,8 @@ namespace DrSakuu.Humr
                 return;
             }
 
-            _recordTime += Time.deltaTime;
+            TakeTime += Time.deltaTime;
+            OnRecordingUpdated();
 
             if (_recordInterval == 0)
             {
@@ -76,12 +77,12 @@ namespace DrSakuu.Humr
                 return;
             }
 
-            if (_recordTime >= _nextRecordTime)
+            if (TakeTime >= _nextRecordTime)
             {
                 RecordObjects();
             }
 
-            while (_recordTime >= _nextRecordTime)
+            while (TakeTime >= _nextRecordTime)
             {
                 _nextRecordTime += _recordInterval;
             }
@@ -98,7 +99,7 @@ namespace DrSakuu.Humr
 
             if (recordingSpace == RecordingSpace.RecordingStart) CaptureRecordingStart();
 
-            _recordTime = 0f;
+            TakeTime = 0f;
             _frameCount = 0;
             _metadataLogged = false;
             _takeEnded = false;
@@ -106,7 +107,7 @@ namespace DrSakuu.Humr
                 ? 0f
                 : (recordFramerate <= 0 ? Mathf.Infinity : 1f / recordFramerate);
             _nextRecordTime = _recordInterval;
-            _takeTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            TakeTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             IsRecording = true;
             RecordObjects();
             SendRecordingState();
@@ -124,12 +125,13 @@ namespace DrSakuu.Humr
         {
             if (_takeEnded) return;
 
+            OnTakeEnding();
             HumrLogger.LogFields(
                 HumrLogger.LineTypeEndV2,
                 HumrLogger.FormatRecorderTypeField(RecorderType),
                 HumrLogger.FormatTargetNameField(targetName),
-                HumrLogger.FormatTakeTimestampField(_takeTimestamp),
-                HumrLogger.FormatFloatField(HumrLogger.FieldDuration, _recordTime),
+                HumrLogger.FormatTakeTimestampField(TakeTimestamp),
+                HumrLogger.FormatFloatField(HumrLogger.FieldDuration, TakeTime),
                 HumrLogger.FormatField(HumrLogger.FieldFrames, _frameCount.ToString()),
                 HumrLogger.FormatField(HumrLogger.FieldEndReason, endReason));
             _takeEnded = true;
@@ -172,12 +174,24 @@ namespace DrSakuu.Humr
 
         protected virtual string GetMetadataFields()
         {
-            return string.Empty;
+            return HumrLogger.FormatField(HumrLogger.FieldBones, string.Empty);
         }
 
         protected virtual float GetEyeHeight()
         {
             return 0f;
+        }
+
+        protected virtual void OnMetadataLogged()
+        {
+        }
+
+        protected virtual void OnRecordingUpdated()
+        {
+        }
+
+        protected virtual void OnTakeEnding()
+        {
         }
 
         private void LogHeaderV2()
@@ -215,13 +229,10 @@ namespace DrSakuu.Humr
                 HumrLogger.FormatField(HumrLogger.FieldFrameIdentifier, HumrLogger.FrameV2Tag),
                 HumrLogger.FormatRecorderTypeField(RecorderType),
                 HumrLogger.FormatTargetNameField(targetName),
-                HumrLogger.FormatTakeTimestampField(_takeTimestamp),
+                HumrLogger.FormatTakeTimestampField(TakeTimestamp),
                 HumrLogger.FormatFloatField(HumrLogger.FieldTargetFramerate, targetFramerate),
                 HumrLogger.FormatField(HumrLogger.FieldSpace, recordingSpace.ToString()),
-                HumrLogger.FormatFloatField(HumrLogger.FieldEyeHeight, GetEyeHeight()),
-                RecorderType == RecorderType.Object
-                    ? HumrLogger.FormatField(HumrLogger.FieldBones, "0")
-                    : GetMetadataFields());
+                GetMetadataFields());
         }
 
         public override void Interact()
@@ -251,8 +262,9 @@ namespace DrSakuu.Humr
             {
                 LogMetadataV2();
                 _metadataLogged = true;
+                OnMetadataLogged();
             }
-            var outputString = HumrLogger.InitializeFrame(recorderType, frameType, targetName, _takeTimestamp, _recordTime);
+            var outputString = HumrLogger.InitializeFrame(recorderType, frameType, targetName, TakeTimestamp, TakeTime);
             foreach (var recObj in RecordingObjects) outputString = HumrLogger.AppendObject(outputString, recObj);
             HumrLogger.Log(outputString);
             _frameCount++;
