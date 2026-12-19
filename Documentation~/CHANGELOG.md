@@ -1,5 +1,15 @@
 # Changelog[^format]
 
+## [2.3.0-beta.1] - Unreleased
+
+### Added
+
+- Metadata, Calibration, Header and End log lines
+
+### Fixed
+
+- Escape reserved characters from Target name
+
 ## [2.2.2] - 2026-12-16
 
 ### Fixed
