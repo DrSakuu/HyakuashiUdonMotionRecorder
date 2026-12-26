@@ -15,6 +15,12 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.formats.fbx",
+            "expression": "5.0.0",
+            "define": "FBX_EXPORTER_5_OR_NEWER"
+        }
+    ],
     "noEngineReferences": false
 }

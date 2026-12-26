@@ -242,17 +242,32 @@ namespace DrSakuu.Humr.Editor
 
         private static void ExportFbx(string path, Object target)
         {
+#if FBX_EXPORTER_5_OR_NEWER
+            var options = new ExportModelOptions
+            {
+                UseMayaCompatibleNames = false,
+                ExportFormat = ExportFormat.Binary
+            };
+            ModelExporter.ExportObjects(path, new Object[] { target }, options);
+#else
             // FBX Exporter 4.2.1 exposes custom export options only through its internal API.
             var exporterType = typeof(ModelExporter);
             var optionsType = exporterType.Assembly.GetType(
                 "UnityEditor.Formats.Fbx.Exporter.ExportModelSettingsSerialize", throwOnError: true);
             var options = Activator.CreateInstance(optionsType, nonPublic: true);
-            optionsType.GetMethod("SetUseMayaCompatibleNames").Invoke(options, new object[] { false });
-            optionsType.GetMethod("SetExportFormat").Invoke(options, new object[] { ExportFormat.Binary });
+            MethodInfo RequireMethod(string name) =>
+                optionsType.GetMethod(name) ?? throw new MissingMethodException(optionsType.FullName, name);
+
+            RequireMethod("SetUseMayaCompatibleNames").Invoke(options, new object[] { false });
+            // The enum type differs between FBX Exporter versions, so read it from the method signature.
+            var setExportFormat = RequireMethod("SetExportFormat");
+            var formatType = setExportFormat.GetParameters()[0].ParameterType;
+            setExportFormat.Invoke(options, new object[] { Enum.Parse(formatType, "Binary") });
 
             var export = exporterType.GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
                 .Single(method => method.Name == "ExportObjects" && method.GetParameters().Length == 4);
             export.Invoke(null, new object[] { path, new Object[] { target }, options, null });
+#endif
         }
 
         private static List<(SkinnedMeshRenderer renderer, Transform rootBone)> ApplyBlenderHipFix(Animator animator)
