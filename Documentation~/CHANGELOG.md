@@ -1,5 +1,15 @@
 # Changelog[^format]
 
+## [2.2.3] - 2026-12-26
+
+### Added
+
+- AI disclosure
+
+### Fixed
+
+- Fbx Exporter 4.2.1 compatability
+
 ## [2.2.2] - 2026-12-16
 
 ### Fixed
@@ -398,6 +408,7 @@ v2 can read pre-2.0.0 logs, but not write them.
 
 - リリース
 
+[2.2.3]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.2.2...v2.2.3
 [2.2.2]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/compare/v2.1.2...v2.2.0

@@ -27,3 +27,7 @@ Use a saved VRChat log and a humanoid avatar matching the one in the recording. 
 ## Pull requests
 
 Keep the pull request focused on one change. Describe the behavior before and after, link the related issue if there is one, and say which Unity version and scene or recording you tested with. If the change affects how people record or export a take, update the corresponding guide in `Documentation~/`.
+
+## AI contributions
+
+AI-assisted and ai-autonomous contributions are permitted, including changes submitted without human review. Please mention in the pull request description if AI was used.

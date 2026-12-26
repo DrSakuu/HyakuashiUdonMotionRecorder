@@ -63,6 +63,10 @@ Recording camera motion: [Camera.md](Documentation~/Camera/Camera.md)
 
 [Issues](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues) and [Pull requests](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/pulls) are welcome! There's already a lot of features planned for [v2.3](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/milestone/4) and [further](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues/5)!
 
+## AI disclosure
+
+HUMR is developed with AI assistance using OpenCode and DeepSeek models. AI agents write the code, and AI is also used for translation. The maintainer tests the code and writes the documentation.
+
 ## License
 
 [MIT License](LICENSE.md)

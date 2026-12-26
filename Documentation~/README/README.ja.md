@@ -64,6 +64,10 @@ HUMR は、ユーザーの動きを VRChat のログファイルに記録し、U
 
 [Issues](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues) と [Pull requests](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/pulls) を歓迎します。v2.1 の予定は[こちら](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues/2)、v2.2 の予定は[こちら](https://github.com/DrSakuu/HyakuashiUdonMotionRecorder/issues/3)で確認できます。
 
+## AI 開示
+
+HUMR は OpenCode と DeepSeek モデルによる AI の支援を受けて開発されています。コードは AI エージェントが作成し、翻訳にも AI を使用しています。テストとドキュメントの作成はメンテナーが行っています。
+
 ## License
 
 [MIT License](../../LICENSE.md)
